@@ -376,9 +376,13 @@ long lib_ring_buffer_compat_ioctl(struct file *filp, unsigned int cmd,
 		ret = get_user(uconsume, (__u32 __user *) arg);
 		if (ret)
 			return ret; /* will return -EFAULT */
+		/*
+		 * User-space only has the low 32 bits of the position. Find
+		 * the full position from its distance to the snapshot, which
+		 * may be on the other side of a 4 GiB boundary.
+		 */
 		consume = buf->cons_snapshot;
-		consume &= ~0xFFFFFFFFL;
-		consume |= uconsume;
+		consume += (__s32) (uconsume - (__u32) consume);
 		ret = lib_ring_buffer_get_subbuf(buf, consume);
 		if (!ret) {
 			/* Set file position to zero at each successful "get" */
